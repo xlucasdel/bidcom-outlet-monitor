@@ -48,30 +48,32 @@ with sync_playwright() as p:
         timeout=30000
     )
 
+    page.wait_for_load_state("load", timeout=60000)
+    page.wait_for_timeout(2000)
+
     for intento in range(30):
-        boton = page.get_by_text(
-            "Mostrar más productos",
-            exact=True
+        boton = page.locator(
+            ".js-load-more-btn:visible"
         ).first
 
-        if not boton.is_visible():
+        if not boton.count():
             break
 
         cantidad = page.locator(
             'a[href*="/productos/"]'
         ).count()
 
-        boton.click()
+        try:
+            boton.scroll_into_view_if_needed(timeout=5000)
+            boton.click(timeout=5000)
 
-        page.wait_for_function(
-            """n => document.querySelectorAll(
-                'a[href*="/productos/"]'
-            ).length > n""",
-            arg=cantidad,
-            timeout=30000
-        )
-    else:
-        raise SystemExit("No se pudo completar el catalogo")
+            page.wait_for_function(
+                """n => document.querySelectorAll(
+                    'a[href*="/productos/"]'
+                ).length > n""",
+                arg=cantidad,
+                timeout=15000
+            )
 
     enlaces = page.locator('a[href*="/productos/"]')
 
