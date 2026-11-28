@@ -15,17 +15,20 @@ CHAT_ID = os.environ["TELEGRAM_CHAT_ID"].strip()
 
 def avisar(texto):
     url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
+
     datos = urllib.parse.urlencode({
         "chat_id": CHAT_ID,
         "text": texto
     }).encode()
 
     try:
-        with urllib.request.urlopen(url, data=datos, timeout=30) as r:
-            if not json.load(r).get("ok"):
+        with urllib.request.urlopen(
+            url, data=datos, timeout=30
+        ) as respuesta:
+            if not json.load(respuesta).get("ok"):
                 raise ValueError()
     except Exception:
-        raise SystemExit("Error al enviar mensaje a Telegram") from None
+        raise SystemExit("Error de Telegram") from None
 
 
 productos = {}
@@ -43,13 +46,14 @@ with sync_playwright() as p:
     if respuesta is None or respuesta.status >= 400:
         raise SystemExit("Error al acceder a Nino")
 
-    page.locator('a[href*="/productos/"]').first.wait_for(
+    page.locator(
+        'a[href*="/productos/"]'
+    ).first.wait_for(
         state="attached",
         timeout=30000
     )
 
-    page.wait_for_load_state("load", timeout=60000)
-    page.wait_for_timeout(2000)
+    page.wait_for_timeout(3000)
 
     for intento in range(30):
         boton = page.locator(
@@ -75,10 +79,17 @@ with sync_playwright() as p:
                 timeout=15000
             )
 
+            page.wait_for_timeout(1500)
+
+        except Exception:
+            print("Advertencia: carga adicional incompleta")
+            break
+
     enlaces = page.locator('a[href*="/productos/"]')
 
     for enlace in enlaces.all():
         href = enlace.get_attribute("href")
+
         if not href:
             continue
 
@@ -88,10 +99,10 @@ with sync_playwright() as p:
         if partes.hostname not in ("nino.ar", "www.nino.ar"):
             continue
 
-        link = "https://nino.ar" + partes.path.rstrip("/") + "/"
-
         if partes.path.rstrip("/") == "/productos":
             continue
+
+        link = "https://nino.ar" + partes.path.rstrip("/") + "/"
 
         nombre = (
             enlace.get_attribute("title")
@@ -116,10 +127,12 @@ with sync_playwright() as p:
         if tarjeta.count():
             texto = tarjeta.inner_text()
             precios = re.findall(r"\$\s*[\d.,]+", texto)
+
             precios = [
                 x for x in precios
                 if x.replace(" ", "") != "$0,00"
             ]
+
             if precios:
                 precio = precios[0]
 
@@ -133,17 +146,16 @@ with sync_playwright() as p:
 if not productos:
     raise SystemExit("No se encontraron productos")
 
-print(f"Productos encontrados: {len(productos)}")
+print("Productos encontrados:", len(productos))
 
 if not ARCHIVO.exists():
-    ARCHIVO.write_text(
-        json.dumps(list(productos), indent=2),
-        encoding="utf-8"
-    )
+    conocidos = set(productos)
+
     avisar(
-        f"✅ Monitor Nino activado.\n"
+        "Monitor Nino activado.\n"
         f"Productos registrados: {len(productos)}"
     )
+
 else:
     conocidos = set(json.loads(
         ARCHIVO.read_text(encoding="utf-8")
@@ -153,17 +165,19 @@ else:
 
     for link in sorted(nuevos):
         producto = productos[link]
+
         avisar(
             "📷 NUEVO PRODUCTO EN NINO\n\n"
             f"{producto['nombre']}\n"
             f"💰 {producto['precio']}\n\n"
             f"🔗 {link}"
         )
+
         conocidos.add(link)
 
-    ARCHIVO.write_text(
-        json.dumps(sorted(conocidos), indent=2),
-        encoding="utf-8"
-    )
+    print("Productos nuevos:", len(nuevos))
 
-    print(f"Productos nuevos: {len(nuevos)}")
+ARCHIVO.write_text(
+    json.dumps(sorted(conocidos), indent=2),
+    encoding="utf-8"
+)
