@@ -13,9 +13,35 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          curl --silent --show-error --fail \
-          -X POST \
-          "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
-          --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-          --data-urlencode "text=✅ Monitor de Nino conectado correctamente." \
-          --output /dev/null
+          python3 - <<'PY'
+          import os
+          import re
+          import urllib.request
+          import urllib.parse
+          import urllib.error
+
+          token = os.environ["TELEGRAM_TOKEN"].strip()
+          chat_id = os.environ["TELEGRAM_CHAT_ID"].strip()
+
+          if not re.fullmatch(r"\d+:[A-Za-z0-9_-]+", token):
+              raise SystemExit("El formato del token es incorrecto")
+
+          if not re.fullmatch(r"-?\d+", chat_id):
+              raise SystemExit("El Chat ID es incorrecto")
+
+          url = f"https://api.telegram.org/bot{token}/sendMessage"
+
+          data = urllib.parse.urlencode({
+              "chat_id": chat_id,
+              "text": "Monitor de Nino conectado correctamente."
+          }).encode()
+
+          try:
+              with urllib.request.urlopen(url, data=data, timeout=30) as response:
+                  print("Mensaje enviado correctamente")
+          except urllib.error.HTTPError as error:
+              print("Error de Telegram:", error.code)
+              raise SystemExit(1)
+          except urllib.error.URLError:
+              raise SystemExit("Error de conexion")
+          PY
