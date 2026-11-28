@@ -1,17 +1,20 @@
-import urllib.request
-import urllib.error
+from playwright.sync_api import sync_playwright
 
-url = "https://bidcom.com.ar/outlet"
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+    page = browser.new_page()
 
-try:
-    request = urllib.request.Request(url)
+    response = page.goto(
+        "https://bidcom.com.ar/outlet",
+        wait_until="domcontentloaded",
+        timeout=60000
+    )
 
-    with urllib.request.urlopen(request, timeout=30) as response:
-        html = response.read().decode("utf-8", errors="replace")
-        print("Estado HTTP:", response.status)
-        print("Contenido recibido:", len(html))
-        print(html[:2000])
+    print("Estado HTTP:", response.status)
+    print("Titulo:", page.title())
+    print(page.locator("body").inner_text()[:4000])
 
-except urllib.error.HTTPError as error:
-    print("Error HTTP:", error.code)
-    raise
+    browser.close()
+
+    if response.status >= 400:
+        raise RuntimeError("No se pudo acceder a Bidcom")
