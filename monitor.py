@@ -5,16 +5,16 @@ with sync_playwright() as p:
     page = browser.new_page()
 
     response = page.goto(
-        "https://www.bidcom.com.ar/outlet",
+        "https://nino.ar/equipos-usados/",
         wait_until="domcontentloaded",
         timeout=60000
     )
 
     print("Estado HTTP:", response.status)
     print("Titulo:", page.title())
-    print(page.locator("body").inner_text()[:4000])
+    print(page.locator("body").inner_text()[:6000])
 
     browser.close()
 
     if response.status >= 400:
-        raise RuntimeError("No se pudo acceder a Bidcom")
+        raise RuntimeError("No se pudo acceder a Nino")
