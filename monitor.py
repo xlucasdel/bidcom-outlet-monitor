@@ -5,7 +5,7 @@ with sync_playwright() as p:
     page = browser.new_page()
 
     response = page.goto(
-        "https://bidcom.com.ar/outlet",
+        "https://www.bidcom.com.ar/outlet",
         wait_until="domcontentloaded",
         timeout=60000
     )
