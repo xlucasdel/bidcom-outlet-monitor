@@ -1,0 +1,19 @@
+name: Prueba Bidcom
+
+on:
+  workflow_dispatch:
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Comprobar acceso a Bidcom
+        run: |
+          curl -L --max-time 30 \
+          --silent --show-error \
+          --output /tmp/bidcom.html \
+          --write-out "Estado HTTP: %{http_code}\n" \
+          "https://www.bidcom.com.ar/outlet"
+
+          head -c 2000 /tmp/bidcom.html
