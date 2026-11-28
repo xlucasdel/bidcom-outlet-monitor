@@ -42,7 +42,17 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add productos_nino.json
+
           if ! git diff --cached --quiet; then
             git commit -m "Actualizar catalogo Nino"
-            git push
+
+            for intento in 1 2 3; do
+              git pull --rebase || exit 1
+              if git push; then
+                exit 0
+              fi
+              sleep 5
+            done
+
+            exit 1
           fi
