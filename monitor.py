@@ -44,6 +44,7 @@ with sync_playwright() as p:
         raise SystemExit("Error al acceder a Nino")
 
     page.locator('a[href*="/productos/"]').first.wait_for(
+        state="attached",
         timeout=30000
     )
 
@@ -90,7 +91,11 @@ with sync_playwright() as p:
         if partes.path.rstrip("/") == "/productos":
             continue
 
-        nombre = enlace.inner_text().strip()
+        nombre = (
+            enlace.get_attribute("title")
+            or enlace.get_attribute("aria-label")
+            or enlace.inner_text()
+        ).strip()
 
         if not nombre:
             continue
