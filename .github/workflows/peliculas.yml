@@ -13,7 +13,7 @@ jobs:
           pip install playwright
           playwright install --with-deps chromium
 
-      - name: Revisar peliculas
+      - name: Identificar titulos
         run: |
           python3 - <<'PY'
           from playwright.sync_api import sync_playwright
@@ -29,11 +29,20 @@ jobs:
               )
 
               print("Estado HTTP:", response.status)
-              print("Titulo:", page.title())
-              print(page.locator("body").inner_text()[:10000])
-
-              browser.close()
 
               if response.status >= 400:
                   raise SystemExit("Acceso rechazado")
+
+              print("=== TITULOS ===")
+
+              for elemento in page.locator("h1, h2, h3, h4, img[alt]").all():
+                  titulo = (
+                      elemento.get_attribute("alt")
+                      or elemento.inner_text()
+                  ).strip()
+
+                  if titulo:
+                      print(titulo)
+
+              browser.close()
           PY
