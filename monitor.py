@@ -150,10 +150,13 @@ with sync_playwright() as p:
                 "precio": precio
             }
 
-        if not encontrados:
-            raise SystemExit(
-                f"Pagina {numero} sin productos"
-            )
+         if not encontrados:
+            if numero == 1:
+                raise SystemExit("Catalogo sin productos")
+
+            print(f"Pagina {numero} sin productos.")
+            print("Fin del catalogo disponible.")
+            break
 
         adicionales = set(encontrados) - set(productos)
 
