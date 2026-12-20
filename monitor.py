@@ -8,7 +8,6 @@ from playwright.sync_api import sync_playwright
 
 URL = "https://nino.ar/equipos-usados/"
 ARCHIVO = Path("productos_nino.json")
-MIGRACION = Path("nino_catalogo_completo.flag")
 
 TOKEN = os.environ["TELEGRAM_TOKEN"].strip()
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"].strip()
@@ -38,11 +37,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
     page = browser.new_page()
 
-    total_paginas = 3
-
-    numero = 1
-
-    while numero <= total_paginas:
+    for numero in range(1, 31):
 
         direccion = (
             URL if numero == 1
@@ -57,37 +52,26 @@ with sync_playwright() as p:
             timeout=60000
         )
 
-        if respuesta is None or respuesta.status >= 400:
+        if respuesta is None:
+            raise SystemExit("Sin respuesta de Nino")
+
+        if respuesta.status == 404 and numero > 1:
+            print("Fin de la paginacion")
+            break
+
+        if respuesta.status >= 400:
             raise SystemExit(
-                f"Error al acceder a pagina {numero}"
+                f"Error HTTP {respuesta.status}"
             )
 
-        page.locator(
-            'a[href*="/productos/"]'
-        ).first.wait_for(
-            state="attached",
-            timeout=30000
-        )
-
-        texto_pagina = page.locator("body").inner_text()
-
-        paginas = re.search(
-            r"p[aá]gina\s*(?:\d+\s*)?de\s*(\d+)",
-            texto_pagina,
-            re.I
-        )
-
-        if paginas and numero == 1:
-            total_paginas = int(paginas.group(1))
-
-        if total_paginas > 30:
-            raise SystemExit("Cantidad de paginas inesperada")
+        page.wait_for_timeout(2500)
 
         encontrados = {}
 
         enlaces = page.locator('a[href*="/productos/"]')
 
         for enlace in enlaces.all():
+
             href = enlace.get_attribute("href")
 
             if not href:
@@ -121,7 +105,9 @@ with sync_playwright() as p:
 
             nombre = nombre.splitlines()[0].strip()
 
-            if nombre.lower() in ("ver producto", "comprar"):
+            if nombre.lower() in (
+                "ver producto", "comprar"
+            ):
                 continue
 
             tarjeta = enlace.locator(
@@ -131,6 +117,7 @@ with sync_playwright() as p:
             precio = "Consultar en la web"
 
             if tarjeta.count():
+
                 texto = tarjeta.inner_text()
 
                 precios = re.findall(
@@ -150,20 +137,22 @@ with sync_playwright() as p:
                 "precio": precio
             }
 
-         if not encontrados:
-            if numero == 1:
-                raise SystemExit("Catalogo sin productos")
+        if not encontrados:
 
-            print(f"Pagina {numero} sin productos.")
-            print("Fin del catalogo disponible.")
+            if numero == 1:
+                raise SystemExit(
+                    "No se encontraron productos"
+                )
+
+            print(f"Pagina {numero} sin productos")
+            print("Fin del catalogo")
             break
 
         adicionales = set(encontrados) - set(productos)
 
         if numero > 1 and not adicionales:
-            raise SystemExit(
-                f"Pagina {numero} repetida"
-            )
+            print("Pagina repetida. Fin del catalogo.")
+            break
 
         productos.update(encontrados)
 
@@ -172,38 +161,51 @@ with sync_playwright() as p:
             f"{len(encontrados)} productos"
         )
 
-        numero += 1
-        page.wait_for_timeout(1000)
+    else:
+        raise SystemExit("Limite de paginas alcanzado")
 
     browser.close()
 
+
 if not productos:
-    raise SystemExit("No se encontraron productos")
+    raise SystemExit("Catalogo vacio")
+
 
 print("Total de productos:", len(productos))
 
-conocidos = set()
 
 if ARCHIVO.exists():
+
     conocidos = set(json.loads(
         ARCHIVO.read_text(encoding="utf-8")
     ))
 
-nuevos = set(productos) - conocidos
+    nuevos = set(productos) - conocidos
 
-for link in sorted(nuevos):
-    producto = productos[link]
+    for link in sorted(nuevos):
+
+        producto = productos[link]
+
+        avisar(
+            "📷 NUEVO PRODUCTO EN NINO\n\n"
+            f"{producto['nombre']}\n"
+            f"💰 {producto['precio']}\n\n"
+            f"🔗 {link}"
+        )
+
+        conocidos.add(link)
+
+    print("Productos nuevos:", len(nuevos))
+
+else:
+
+    conocidos = set(productos)
 
     avisar(
-        "📷 PRODUCTO DETECTADO EN NINO\n\n"
-        f"{producto['nombre']}\n"
-        f"💰 {producto['precio']}\n\n"
-        f"🔗 {link}"
+        "✅ Monitor Nino activado.\n"
+        f"Productos registrados: {len(productos)}"
     )
 
-    conocidos.add(link)
-
-print("Productos nuevos:", len(nuevos))
 
 ARCHIVO.write_text(
     json.dumps(sorted(conocidos), indent=2),
